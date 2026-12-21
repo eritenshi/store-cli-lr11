@@ -160,3 +160,24 @@
     python -c "import sys, timeit; sys.path.insert(0, 'src'); from storecli.factories import create_category_filter; items = [{'name': f'T{i}', 'category': 'Электроника', 'price': 100.0} for i in range(100)]; print(timeit.timeit(lambda: create_category_filter('Электроника')(items), number=1000))"
 
 Полные результаты замеров и рекомендации по оптимизации приведены в файле `REPORT_PROFILING.md`.
+
+## Команды для демонстрации ЛР № 11 на защите
+
+### 1. Проверка отсутствия `print()` внутри пакета `src/storecli/`
+
+    Select-String -Path src\storecli\*.py, src\storecli\*\*.py -Pattern "print\("
+
+### 2. Сравнение вывода логов без `-v` (`INFO`) и с `-v` (`DEBUG`)
+
+    python main.py -i data/input.json --mode process --category "Электроника" --discount 10 --tax 0.20
+    python main.py -i data/input.json --mode process --category "Электроника" --discount 10 --tax 0.20 -v
+    Get-Content data/app.log -Tail 12 -Encoding UTF8
+
+### 3. Профилирование через `cProfile` (топ функций по `cumtime`)
+
+    python -m cProfile -s cumulative main.py -i data/input.json --mode process --category "Электроника" --discount 10 --tax 0.20 | Select-Object -First 22
+
+### 4. Замеры скорости фабрик и режимов через `timeit`
+
+    python -c "import sys, timeit; sys.path.insert(0, 'src'); from storecli.factories import create_category_filter, create_discount_applier, create_tax_calculator; items = [{'name': f'Товар {i}', 'category': 'Электроника' if i % 2 == 0 else 'Техника', 'price': 1000.0 + i} for i in range(100)]; print('filter 1000x:', round(timeit.timeit(lambda: create_category_filter('Электроника')(items), number=1000), 4), 's'); print('discount 1000x:', round(timeit.timeit(lambda: create_discount_applier(10)(items), number=1000), 4), 's'); print('tax 1000x:', round(timeit.timeit(lambda: create_tax_calculator(0.2)(items), number=1000), 4), 's')"
+    python -c "import logging, timeit, main; logging.disable(logging.CRITICAL); print('process 50x:', round(timeit.timeit(lambda: main.main(['-i', 'data/input.json', '-o', 'data/output.json', '--mode', 'process', '--category', 'Электроника', '--discount', '10', '--tax', '0.2']), number=50), 4), 's'); print('analyze 50x:', round(timeit.timeit(lambda: main.main(['-i', 'data/input.json', '--mode', 'analyze', '--category', 'Электроника', '--discount', '10', '--tax', '0.2']), number=50), 4), 's'); print('stats 50x:', round(timeit.timeit(lambda: main.main(['-i', 'data/input.json', '--mode', 'stats']), number=50), 4), 's')"
